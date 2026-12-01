@@ -1,7 +1,7 @@
 /* 区切りカード service worker
    ページ一式をスマホ内に保存し、電波がなくても起動できるようにする。
-   index.html を更新したら、下の CACHE の版数も必ず上げること（例 v1.1.0 → v1.1.1） */
-const CACHE = "kugiri-card-v1.1.0";
+   index.html を更新したら、下の CACHE の版数も必ず上げること（例 v1.2.0 → v1.2.1） */
+const CACHE = "kugiri-card-v1.2.0";
 const FILES = ["./", "./index.html", "./manifest.webmanifest",
   "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./apple-touch-icon.png"];
 

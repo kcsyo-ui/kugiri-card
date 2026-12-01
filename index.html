@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
-<title>区切りカード Ver1.1</title>
+<title>区切りカード Ver1.2</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -104,6 +104,35 @@ textarea{width:100%;height:180px;font-size:.85rem;border:1.5px solid var(--line)
 #card .body .txt{display:flex;flex-direction:column;justify-content:center}
 @media (orientation:landscape){ #card .body .txt{flex:1} }
 @media (prefers-reduced-motion:no-preference){ dialog[open]{animation:pop .14s ease-out} @keyframes pop{from{transform:translateY(8px);opacity:.6}} }
+/* 360°撮影（THETA）の記録 */
+.row .r360{background:none;border:0;border-left:1px solid var(--line);color:var(--board);font-weight:700;padding:14px 12px;font-size:.95rem;min-height:52px}
+#s360{position:fixed;inset:0;z-index:50;background:var(--bg);color:var(--ink);display:none;flex-direction:column;
+  padding:calc(10px + env(safe-area-inset-top,0px)) 14px calc(8px + env(safe-area-inset-bottom,0px))}
+#s360.on{display:flex}
+#s360 .ttl{font-size:.85rem;color:var(--sub);text-align:center}
+#s360 .lbl{font-size:.8rem;color:var(--sub);margin-top:6px;text-align:center}
+#s360 .v{font-weight:700;line-height:1.15;word-break:break-all;text-align:center}
+#s360 .info{font-size:.9rem;margin-top:8px;line-height:1.5;text-align:center;font-variant-numeric:tabular-nums}
+#s360 .info .bad,#s360 .last .bad{color:var(--danger)}
+#s360 .mid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:0}
+#rBtn{width:min(62vw,62vh,260px);aspect-ratio:1;border-radius:50%;border:0;background:var(--caution);color:#1B2620;
+  font-size:1.35rem;font-weight:700;line-height:1.35;box-shadow:0 5px 0 #9C7A10;touch-action:manipulation}
+#rBtn:active{transform:translateY(3px);box-shadow:0 2px 0 #9C7A10}
+#rBtn:disabled{opacity:.55}
+#s360 .last{font-size:.95rem;text-align:center;line-height:1.5;min-height:3em;font-variant-numeric:tabular-nums}
+#s360 .last b{color:var(--board)}
+#rUndo{background:none;border:0;color:var(--danger);text-decoration:underline;font-size:.9rem;padding:6px}
+#s360 .pos{font-size:.75rem;color:var(--sub);text-align:center;margin-bottom:6px}
+#s360 nav{display:flex;gap:8px}
+#s360 nav button{flex:1;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 4px;font-size:1rem}
+.rec{list-style:none;margin:0;padding:0;max-height:45vh;overflow:auto;border:1px solid var(--line);border-radius:10px}
+.rec li{display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line);font-size:.9rem}
+.rec li:last-child{border-bottom:0}
+.rec .t{font-variant-numeric:tabular-nums;color:var(--sub);flex:none}
+.rec .n{flex:1;word-break:break-all}
+.rec .a{font-size:.75rem;color:var(--sub);flex:none}
+.rec .a.bad{color:var(--danger)}
+.rec button{background:none;border:0;color:var(--sub);padding:4px 6px;font-size:1rem}
 </style>
 </head>
 <body>
@@ -144,8 +173,10 @@ textarea{width:100%;height:180px;font-size:.85rem;border:1.5px solid var(--line)
   <input type="file" id="file" accept=".csv,text/csv,text/plain" hidden>
   <button class="btn" id="mExport">リストをCSVテキストで出す</button>
   <button class="btn danger" id="mClear">リストを全部消す</button>
+  <button class="btn" id="mRec">360°撮影の記録（一覧・JSON保存）</button>
   <div class="hint">位置はGPSで取得します（屋内は精度が落ちます。±の値が大きいときは入口付近で表示してください）。<br>CSVは1列目が室名、2列目が機器名です（UTF-8・Shift_JIS対応）。今のリストに追加され、同じ組み合わせは1件にまとめます。データはこの端末の中だけに保存され、外部には送信しません。</div>
-  <div class="hint" id="offline">Ver1.1</div>
+  <div class="hint">360°カメラ（THETA）：一覧の「360」→「360撮影を記録」を押してから、THETAのシャッターを押します。撮影前にTHETA公式アプリでスマホと接続し、THETAの時計を合わせてください。</div>
+  <div class="hint" id="offline">Ver1.2</div>
   <div class="acts"><button class="btn" id="mClose">閉じる</button></div>
 </div></dialog>
 
@@ -177,6 +208,36 @@ textarea{width:100%;height:180px;font-size:.85rem;border:1.5px solid var(--line)
     <button id="cNext">次 ▶</button>
   </nav>
 </section>
+
+<section id="s360" aria-label="360°撮影の記録">
+  <div class="ttl">360°撮影（THETA）</div>
+  <div class="lbl">室名</div><div class="v" id="rRoom"></div>
+  <div class="lbl">機器名</div><div class="v" id="rEq"></div>
+  <div class="info" id="rInfo"></div>
+  <div class="mid">
+    <button id="rBtn" type="button">360撮影を<br>記録</button>
+    <div class="last" id="rLast" role="status" aria-live="polite">記録を押してから、THETAのシャッターを押してください</div>
+    <button id="rUndo" type="button" hidden>直前の記録を取り消す</button>
+  </div>
+  <div class="pos" id="rPos"></div>
+  <nav>
+    <button id="rPrev">◀ 前</button>
+    <button id="rBack">一覧</button>
+    <button id="rNext">次 ▶</button>
+  </nav>
+</section>
+
+<dialog id="recDlg"><div class="dlg">
+  <h3>360°撮影の記録 <span id="recCount" style="font-weight:400;font-size:.9rem"></span></h3>
+  <ul class="rec" id="recList"></ul>
+  <div class="hint">JSONを保存（または共有でGoogleドライブ等へ）し、THETAの写真と一緒にPCの「QR区切り 写真リネーム」Ver1.3で読み込みます。記録には位置が入るため、取り扱いに注意してください。</div>
+  <div class="acts">
+    <button class="btn danger" id="recClear">全部消す</button>
+    <button class="btn" id="recShare" hidden>共有</button>
+    <button class="btn primary" id="recSave">JSONを保存</button>
+    <button class="btn" id="recClose">閉じる</button>
+  </div>
+</div></dialog>
 
 <script>
 /* qrcode-generator 1.4.4  Copyright (c) 2009 Kazuhiko Arase  MIT License */
@@ -2543,6 +2604,7 @@ function render(){
       var vi=view.indexOf(o);
       h+='<div class="row"><button class="open" data-v="'+vi+'">'+(o.x.e?esc(o.x.e):'<span class="eq-none">（機器名なし）</span>')
         +(o.x.site?'<span class="tag">現場追加</span>':'')+'</button>'
+        +'<button class="r360" data-r="'+vi+'" aria-label="360°撮影の記録">360</button>'
         +'<button class="del" data-i="'+o.i+'" aria-label="削除">✕</button></div>';
     });
     h+='</div>';
@@ -2557,6 +2619,7 @@ function render(){
 $("list").addEventListener("click",function(ev){
   var b=ev.target.closest("button"); if(!b) return;
   if(b.dataset.v!=null) showCard(+b.dataset.v);
+  else if(b.dataset.r!=null) show360(+b.dataset.r);
   else if(b.dataset.i!=null){
     var x=items[+b.dataset.i];
     var idx=+b.dataset.i; if(x) ask("「"+x.r+(x.e?"／"+x.e:"")+"」を削除しますか？",function(){ if(items[idx]===x){items.splice(idx,1);save();render();} });
@@ -2714,6 +2777,7 @@ $("cNext").addEventListener("click",function(){if(cur<view.length-1){cur++;paint
 $("cBack").addEventListener("click",hideCard);
 window.addEventListener("resize",function(){if(cur>=0||sync)paint();});
 document.addEventListener("keydown",function(ev){
+  if(rcur>=0){ if(ev.key==="Escape") hide360(); return; }
   if(cur<0&&!sync) return;
   if(sync){ if(ev.key==="Escape") hideCard(); return; }
   if(ev.key==="ArrowRight"&&cur<view.length-1){cur++;paint();}
@@ -2721,14 +2785,149 @@ document.addEventListener("keydown",function(ev){
   else if(ev.key==="Escape") hideCard();
 });
 document.addEventListener("visibilitychange",function(){
-  if(document.visibilityState==="visible"&&(cur>=0||sync)&&!wake){ try{navigator.wakeLock.request("screen").then(function(w){wake=w;},function(){});}catch(e){} }
+  if(document.visibilityState==="visible"&&(cur>=0||sync||rcur>=0)&&!wake){ try{navigator.wakeLock.request("screen").then(function(w){wake=w;},function(){});}catch(e){} }
 });
 
-loadSet(); load(); render();
+
+/* ---------- 360°撮影（THETA）の記録 ----------
+   「360撮影を記録」を押した時刻・項目・位置を端末内に保存し、JSONで書き出す。
+   PC側（qr_photo_renamer.py Ver1.3）でTHETA写真のExif撮影時刻と照合して命名する。 */
+var RKEY="kugiri-360-records-v1", RMAX=5000, recs=[], rcur=-1, rlast=0, rtimer=null;
+function rid(){ var a=new Uint8Array(8); crypto.getRandomValues(a); return Array.from(a,function(b){return (b<16?"0":"")+b.toString(16);}).join(""); }
+function okRec(x){
+  return x&&typeof x==="object"&&typeof x.id==="string"&&/^[0-9a-f]{1,32}$/.test(x.id)
+    &&typeof x.t==="number"&&isFinite(x.t)&&x.t>946684800000&&x.t<4102444800000
+    &&typeof x.tz==="number"&&Math.abs(x.tz)<=840&&typeof x.room==="string";
+}
+function loadRecs(){
+  try{ var a=JSON.parse(localStorage.getItem(RKEY)||"[]");
+    recs=Array.isArray(a)?a.filter(okRec).map(function(x){
+      var r={id:x.id,room:sanitize(x.room),equip:sanitize(x.equip),t:Math.round(x.t),tz:Math.round(x.tz),lat:null,lon:null,acc:null};
+      if(typeof x.lat==="number"&&typeof x.lon==="number"&&Math.abs(x.lat)<=90&&Math.abs(x.lon)<=180){r.lat=x.lat;r.lon=x.lon;
+        r.acc=(typeof x.acc==="number"&&x.acc>=0&&x.acc<=100000)?x.acc:null;}
+      return r;}).filter(function(r){return r.room;}):[];
+  }catch(e){recs=[];}
+}
+function saveRecs(){ try{localStorage.setItem(RKEY,JSON.stringify(recs));return true;}catch(e){toast("記録を保存できません（端末の空き容量を確認）");return false;} }
+function hm(d){return p2(d.getHours())+":"+p2(d.getMinutes())+":"+p2(d.getSeconds());}
+function ymd(d){return d.getFullYear()+"/"+p2(d.getMonth()+1)+"/"+p2(d.getDate());}
+function rItem(){ return view[rcur].x; }
+function rCountFor(x){ return recs.filter(function(r){return r.room===x.r&&r.equip===x.e;}).length; }
+function rInfo(){
+  var now=new Date(), h=[];
+  if(set.loc){
+    if(fix){ var age=Math.round((Date.now()-fix.at)/1000);
+      h.push("位置 "+fix.lat.toFixed(6)+", "+fix.lon.toFixed(6)+' <span class="'+(fix.acc>50?"bad":"")+'">±'+Math.round(fix.acc)+"m</span>"
+        +(age>60?' <span class="bad">（'+age+"秒前・記録に入れません）</span>":""));
+    } else h.push('<span class="bad">'+(fixErr||"位置を取得中…（今記録すると位置なし）")+"</span>");
+  } else h.push("位置は記録しません（メニューで設定）");
+  h.push("時刻 "+ymd(now)+" "+hm(now));
+  $("rInfo").innerHTML=h.join("<br>");
+}
+function rPaint(){
+  var x=rItem();
+  fitText($("rRoom"),x.r,48); fitText($("rEq"),x.e||"（なし）",48);
+  $("rPos").textContent=(rcur+1)+" / "+view.length+"　この項目の記録 "+rCountFor(x)+"件／全 "+recs.length+"件";
+  $("rPrev").disabled=rcur<=0; $("rNext").disabled=rcur>=view.length-1;
+  rInfo();
+}
+function show360(vi){
+  if(vi<0||vi>=view.length) return;
+  rcur=vi; $("s360").classList.add("on"); startGeo(); rPaint();
+  $("rLast").textContent="記録を押してから、THETAのシャッターを押してください"; $("rUndo").hidden=true;
+  clearInterval(rtimer); rtimer=setInterval(rInfo,1000);
+  try{ if(navigator.wakeLock) navigator.wakeLock.request("screen").then(function(w){wake=w;},function(){}); }catch(e){}
+}
+function hide360(){
+  rcur=-1; $("s360").classList.remove("on"); clearInterval(rtimer); rtimer=null; stopGeo();
+  try{ if(wake){wake.release();wake=null;} }catch(e){}
+}
+$("rBtn").addEventListener("click",function(){
+  if(rcur<0) return;
+  var nowMs=Date.now();
+  if(nowMs-rlast<1500) return;            // 二度押し防止
+  if(recs.length>=RMAX){ toast("記録が"+RMAX+"件になりました。JSONを保存して消してください"); return; }
+  rlast=nowMs;
+  var x=rItem(), now=new Date(nowMs);
+  var r={id:rid(),room:x.r,equip:x.e,t:nowMs,tz:-now.getTimezoneOffset(),lat:null,lon:null,acc:null};
+  if(set.loc&&fix&&(nowMs-fix.at)<=60000){ r.lat=+fix.lat.toFixed(6); r.lon=+fix.lon.toFixed(6); r.acc=Math.round(fix.acc); }
+  recs.push(r);
+  if(!saveRecs()){ recs.pop(); return; }
+  try{ if(navigator.vibrate) navigator.vibrate(60); }catch(e){}
+  $("rLast").innerHTML="<b>"+hm(now)+" 記録しました</b>（この項目 "+rCountFor(x)+"件目）<br>"
+    +(set.loc&&r.lat==null?'<span class="bad">位置なしで記録</span>　':"")+"THETAのシャッターを押してください";
+  $("rUndo").hidden=false; $("rUndo").dataset.id=r.id;
+  $("rBtn").disabled=true; setTimeout(function(){$("rBtn").disabled=false;},1500);
+  rPaint();
+});
+$("rUndo").addEventListener("click",function(){
+  var id=this.dataset.id, k=-1;
+  recs.forEach(function(r,i){ if(r.id===id) k=i; });
+  if(k<0) return;
+  var r=recs[k];
+  ask(hm(new Date(r.t))+"「"+r.room+(r.equip?"／"+r.equip:"")+"」の記録を取り消しますか？",function(){
+    var j=recs.indexOf(r); if(j>=0){ recs.splice(j,1); saveRecs(); }
+    $("rUndo").hidden=true; $("rLast").textContent="取り消しました"; if(rcur>=0) rPaint();
+  });
+});
+$("rPrev").addEventListener("click",function(){ if(rcur>0){rcur--;rPaint();$("rUndo").hidden=true;} });
+$("rNext").addEventListener("click",function(){ if(rcur<view.length-1){rcur++;rPaint();$("rUndo").hidden=true;} });
+$("rBack").addEventListener("click",hide360);
+
+/* 記録の一覧・書き出し */
+function recJSON(){
+  var now=new Date();
+  return JSON.stringify({app:"kugiri-card",kind:"PRN360",ver:1,made:now.toISOString(),
+    records:recs.map(function(r){return {id:r.id,room:r.room,equip:r.equip,t:r.t,tz:r.tz,lat:r.lat,lon:r.lon,acc:r.acc};})},null,1);
+}
+function recName(){ var d=new Date(); return "rec360_"+String(d.getFullYear()).slice(2)+p2(d.getMonth()+1)+p2(d.getDate())+"_"+p2(d.getHours())+p2(d.getMinutes())+".json"; }
+function recRender(){
+  $("recCount").textContent=recs.length+"件";
+  var h="", list=recs.slice().reverse();
+  list.forEach(function(r){
+    var d=new Date(r.t);
+    h+='<li><span class="t">'+esc(p2(d.getMonth()+1)+"/"+p2(d.getDate())+" "+hm(d))+'</span><span class="n">'+esc(r.room+(r.equip?"／"+r.equip:""))+'</span>'
+      +'<span class="a'+(r.acc!=null&&r.acc>50?" bad":"")+'">'+(r.lat!=null?"±"+esc(String(r.acc==null?"?":r.acc))+"m":"位置なし")+'</span>'
+      +'<button data-id="'+esc(r.id)+'" aria-label="この記録を削除">✕</button></li>';
+  });
+  $("recList").innerHTML=h||'<li>記録はまだありません</li>';
+  var can=false;
+  try{ can=!!(navigator.canShare&&navigator.canShare({files:[new File(["{}"],"a.json",{type:"application/json"})]})); }catch(e){}
+  $("recShare").hidden=!can||!recs.length; $("recSave").disabled=!recs.length; $("recClear").disabled=!recs.length;
+}
+$("mRec").addEventListener("click",function(){ $("menuDlg").close(); recRender(); $("recDlg").showModal(); });
+$("recClose").addEventListener("click",function(){ $("recDlg").close(); });
+$("recList").addEventListener("click",function(ev){
+  var b=ev.target.closest("button"); if(!b) return;
+  var id=b.dataset.id, r=recs.filter(function(x){return x.id===id;})[0]; if(!r) return;
+  ask(hm(new Date(r.t))+"「"+r.room+(r.equip?"／"+r.equip:"")+"」の記録を削除しますか？",function(){
+    var j=recs.indexOf(r); if(j>=0){recs.splice(j,1);saveRecs();} recRender();
+  });
+});
+$("recSave").addEventListener("click",function(){
+  if(!recs.length) return;
+  var url=URL.createObjectURL(new Blob([recJSON()],{type:"application/json"}));
+  var a=document.createElement("a"); a.href=url; a.download=recName(); document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){URL.revokeObjectURL(url);},10000);
+  toast("JSONを保存しました（ダウンロードを確認）");
+});
+$("recShare").addEventListener("click",function(){
+  if(!recs.length) return;
+  try{
+    var f=new File([recJSON()],recName(),{type:"application/json"});
+    navigator.share({files:[f],title:recName()}).then(function(){toast("共有しました");},function(){});
+  }catch(e){ toast("共有できません。「JSONを保存」を使ってください"); }
+});
+$("recClear").addEventListener("click",function(){
+  if(!recs.length) return;
+  ask("360°撮影の記録 全"+recs.length+"件を消します。JSONを保存しましたか？（消すと戻せません）",function(){ recs=[]; saveRecs(); recRender(); toast("記録を全部消しました"); });
+});
+
+loadSet(); load(); loadRecs(); render();
 /* オフライン対応（GitHub Pages など https で動かすとき） */
 function offlineState(){
   var ok=!!(navigator.serviceWorker&&navigator.serviceWorker.controller);
-  $("offline").textContent="Ver1.1　"+(ok?"オフラインで使えます":"オフライン準備中（電波のある所で一度開いてください）");
+  $("offline").textContent="Ver1.2　"+(ok?"オフラインで使えます":"オフライン準備中（電波のある所で一度開いてください）");
 }
 try{
   if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost")){
