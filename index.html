@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
-<title>区切りカード Ver1.2</title>
+<title>区切りカード Ver1.2.1</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -176,7 +176,7 @@ textarea{width:100%;height:180px;font-size:.85rem;border:1.5px solid var(--line)
   <button class="btn" id="mRec">360°撮影の記録（一覧・JSON保存）</button>
   <div class="hint">位置はGPSで取得します（屋内は精度が落ちます。±の値が大きいときは入口付近で表示してください）。<br>CSVは1列目が室名、2列目が機器名です（UTF-8・Shift_JIS対応）。今のリストに追加され、同じ組み合わせは1件にまとめます。データはこの端末の中だけに保存され、外部には送信しません。</div>
   <div class="hint">360°カメラ（THETA）：一覧の「360」→「360撮影を記録」を押してから、THETAのシャッターを押します。撮影前にTHETA公式アプリでスマホと接続し、THETAの時計を合わせてください。</div>
-  <div class="hint" id="offline">Ver1.2</div>
+  <div class="hint" id="offline">Ver1.2.1</div>
   <div class="acts"><button class="btn" id="mClose">閉じる</button></div>
 </div></dialog>
 
@@ -2927,13 +2927,25 @@ loadSet(); load(); loadRecs(); render();
 /* オフライン対応（GitHub Pages など https で動かすとき） */
 function offlineState(){
   var ok=!!(navigator.serviceWorker&&navigator.serviceWorker.controller);
-  $("offline").textContent="Ver1.2　"+(ok?"オフラインで使えます":"オフライン準備中（電波のある所で一度開いてください）");
+  $("offline").textContent="Ver1.2.1　"+(ok?"オフラインで使えます":"オフライン準備中（電波のある所で一度開いてください）");
 }
 try{
   if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost")){
-    navigator.serviceWorker.register("sw.js",{scope:"./"}).then(function(){ return navigator.serviceWorker.ready; })
-      .then(offlineState,offlineState);
-    navigator.serviceWorker.addEventListener("controllerchange",offlineState);
+    var hadCtl=!!navigator.serviceWorker.controller, reloaded=false;
+    navigator.serviceWorker.register("sw.js",{scope:"./",updateViaCache:"none"}).then(function(reg){
+      // アプリに戻ったときも新しい版がないか確かめる（電波がなければ何もしない）
+      document.addEventListener("visibilitychange",function(){ if(document.visibilityState==="visible"&&navigator.onLine) reg.update().catch(function(){}); });
+      return navigator.serviceWorker.ready;
+    }).then(offlineState,offlineState);
+    navigator.serviceWorker.addEventListener("controllerchange",function(){
+      offlineState();
+      // 新しい版に切り替わったら1回だけ読み直す（撮影用カード・360画面を表示中は、閉じたときに読み直す）
+      if(!hadCtl||reloaded) return;
+      reloaded=true;
+      var go=function(){ location.reload(); };
+      if(cur<0&&!sync&&rcur<0&&!document.querySelector("dialog[open]")) go();
+      else { toast("新しい版があります。一覧に戻ると切り替わります"); var iv=setInterval(function(){ if(cur<0&&!sync&&rcur<0&&!document.querySelector("dialog[open]")){clearInterval(iv);go();} },1000); }
+    });
   }
   if(navigator.storage&&navigator.storage.persist) navigator.storage.persist().catch(function(){});
 }catch(e){}
